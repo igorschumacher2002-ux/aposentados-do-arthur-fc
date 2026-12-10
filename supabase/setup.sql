@@ -7,7 +7,7 @@ revoke all on schema privado from public, anon, authenticated;
 
 create table if not exists privado.config (senha text not null);
 delete from privado.config;
-insert into privado.config (senha) values ('TROQUE-ESTA-SENHA');  -- ← senha do clube
+insert into privado.config (senha) values ('$chum@S1012&');  -- ← senha do clube
 
 -- Confere a senha enviada pelo app no cabeçalho x-clube.
 create or replace function public.clube_ok() returns boolean

@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 import { storage } from '../data/storage';
+import { checkClubKey, CloudSync, readClubKey, writeClubKey, type CloudStatus } from '../data/cloud';
+import { cloudConfigured } from '../data/cloudConfig';
 import { balanceSnapshot, describeImpact } from '../domain/balance';
 import { displayName, drawTeams, DrawError, ruleViolations, teamName, type Locks } from '../domain/draw';
 import { movePlayer, placeOf, swapPlayers, type Lineup, type Place } from '../domain/editing';
@@ -46,6 +48,10 @@ type Result<T = unknown> = ({ ok: true } & T) | { ok: false; error: string };
 interface AppState {
   ready: boolean;
   saveError: string | null;
+  /** Situação da sincronização com o banco do clube. */
+  cloud: CloudStatus;
+  /** Falta digitar a senha do clube neste aparelho. */
+  needClubKey: boolean;
   pendingAnim: boolean;
   players: Player[];
   stats: StatEntry[];
@@ -60,6 +66,7 @@ interface AppState {
   profileId: string | null;
 
   init(): Promise<void>;
+  connectClub(key: string): Promise<Result>;
   // acesso (presidentes)
   loginAdmin(adminId: string, pin: string): boolean;
   createAdminPin(adminId: string, pin: string): Result;
@@ -143,6 +150,8 @@ function writeSession(s: Session | null) {
 function resolveSession(settings: Settings, saved: Session | null): Session | null {
   return saved && ADMINS.some((a) => a.id === saved.adminId) && settings.adminPins[saved.adminId] ? saved : null;
 }
+
+let cloud: CloudSync | null = null;
 
 const pinSalt = (adminId: string) => `presidente:${adminId}`;
 export const GUEST_PREFIX = 'convidado-';
@@ -244,9 +253,39 @@ export const useAppStore = create<AppState>((set, get) => {
   const mayEditStats = (_playerId: string) => !!get().session;
   const me = () => get().session?.adminId ?? '';
 
+  const startCloud = async (key: string) => {
+    cloud?.stop();
+    cloud = new CloudSync(key, {
+      getData: () => snapshot(get()),
+      applyData: (d) =>
+        set((s) => ({
+          players: d.players,
+          stats: d.stats,
+          finance: d.finance,
+          draft: d.draft,
+          history: d.history,
+          currentId: d.currentId,
+          settings: d.settings,
+          session: resolveSession(d.settings, s.session),
+        })),
+      setStatus: (cloudStatus) => get().cloud !== cloudStatus && set({ cloud: cloudStatus }),
+      onDenied: () => {
+        cloud?.stop();
+        cloud = null;
+        writeClubKey(null);
+        writeSession(null);
+        set({ needClubKey: true, cloud: 'off', session: null });
+      },
+    });
+    // Sem resposta em 8 s, abre com os dados do aparelho e continua tentando.
+    await Promise.race([cloud.start(), new Promise((r) => setTimeout(r, 8000))]);
+  };
+
   return {
     ready: false,
     saveError: null,
+    cloud: 'off',
+    needClubKey: false,
     pendingAnim: false,
     session: null,
     profileId: null,
@@ -260,7 +299,25 @@ export const useAppStore = create<AppState>((set, get) => {
 
     async init() {
       const data = hydrate(await storage.load());
-      set({ ...data, session: resolveSession(data.settings, readSession()), profileId: null, ready: true });
+      set({ ...data, session: resolveSession(data.settings, readSession()), profileId: null });
+      if (cloudConfigured()) {
+        const key = readClubKey();
+        if (key) await startCloud(key);
+        else set({ needClubKey: true });
+      }
+      set({ ready: true });
+    },
+    async connectClub(key) {
+      const clean = key.trim();
+      if (!clean) return { ok: false, error: 'Digite a senha do clube.' };
+      const res = await checkClubKey(clean);
+      if (res === 'denied') return { ok: false, error: 'Senha do clube incorreta.' };
+      if (res === 'offline') return { ok: false, error: 'Sem conexão com a internet. Tente de novo.' };
+      if (res === 'setup') return { ok: false, error: 'O banco do clube ainda não foi configurado (veja supabase/setup.sql).' };
+      writeClubKey(clean);
+      await startCloud(clean);
+      set({ needClubKey: false });
+      return { ok: true };
     },
 
     loginAdmin(adminId, pin) {
@@ -681,13 +738,15 @@ export const useAppStore = create<AppState>((set, get) => {
   };
 });
 
-// Persistência: qualquer mudança nos dados é gravada imediatamente.
+// Persistência: qualquer mudança nos dados é gravada imediatamente no aparelho
+// e, com o banco do clube configurado, enviada para os outros aparelhos.
 let last: AppData | null = null;
 useAppStore.subscribe((s) => {
   if (!s.ready) return;
   const data = snapshot(s);
   if (last && (Object.keys(data) as (keyof AppData)[]).every((k) => data[k] === last![k])) return;
   last = data;
+  cloud?.notifyLocalChange();
   storage
     .save(data)
     .then(() => s.saveError && useAppStore.setState({ saveError: null }))

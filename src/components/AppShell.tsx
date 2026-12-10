@@ -43,6 +43,23 @@ export function Logo({ compact }: { compact?: boolean }) {
   );
 }
 
+const CLOUD_LABEL = { online: 'Sincronizado', saving: 'Salvando…', connecting: 'Conectando…', offline: 'Sem conexão' } as const;
+
+/** Bolinha que mostra se os dados estão sincronizados com os outros aparelhos. */
+export function CloudBadge({ compact }: { compact?: boolean }) {
+  const status = useAppStore((s) => s.cloud);
+  if (status === 'off') return null;
+  const color = status === 'online' ? 'bg-accent' : status === 'offline' ? 'bg-danger' : 'bg-warn animate-pulse';
+  const title = status === 'offline' ? 'Sem conexão: as mudanças ficam neste aparelho e são enviadas quando a internet voltar.' : CLUB_SYNC_TITLE;
+  return (
+    <span className="flex items-center gap-1.5 text-xs font-semibold text-muted" title={title} role="status">
+      <span className={cn('inline-block size-2 flex-none rounded-full', color)} />
+      {!compact && CLOUD_LABEL[status]}
+    </span>
+  );
+}
+const CLUB_SYNC_TITLE = 'Os dados são compartilhados entre os aparelhos dos presidentes.';
+
 export function AppShell({ route, children }: { route: Route; children: ReactNode }) {
   const players = useAppStore((s) => s.players.length);
   const hasResult = useAppStore((s) => !!s.currentId);
@@ -83,6 +100,9 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
           <span className="min-w-0 flex-1">
             <span className="label block !text-[10px]">Presidente</span>
             <span className="block truncate font-semibold">{adminName(adminId)}</span>
+            <span className="mt-0.5 block">
+              <CloudBadge />
+            </span>
           </span>
           <button className="btn btn-ghost btn-icon" onClick={logout} aria-label="Sair" title="Sair">
             <LogOut size={17} />
@@ -91,7 +111,10 @@ export function AppShell({ route, children }: { route: Route; children: ReactNod
       </aside>
 
       <header className="no-print sticky z-20 flex items-center justify-between gap-3 border-b border-line bg-surface/95 py-2.5 backdrop-blur lg:hidden" style={{ top: 'env(safe-area-inset-top, 0px)', ...gutter }}>
-        <Logo compact />
+        <span className="flex min-w-0 items-center gap-2.5">
+          <Logo compact />
+          <CloudBadge compact />
+        </span>
         <button className="btn btn-primary btn-sm flex-none" onClick={() => navigate('partida')}>
           <Shuffle size={15} /> Times
         </button>

@@ -17,7 +17,23 @@ npm run build:embed  # um único arquivo HTML em dist-embed/
 - Só os três presidentes entram: Igor, Vitor e Luiz (`src/domain/club.ts`).
 - No primeiro acesso cada presidente cria um PIN de 4 a 6 dígitos. Em Configurações → Diretoria dá para trocar o próprio PIN ou redefinir o de outro presidente (ele cria um novo no próximo acesso).
 - Só presidentes lançam gols, assistências e jogos, marcam pagamentos e montam os times. Cada lançamento guarda quem o fez.
-- O PIN fica em hash no armazenamento local. Isso impede o uso casual, mas não é segurança de verdade: os dados ficam no navegador de um aparelho. Para os três presidentes usarem cada um o próprio celular com os mesmos dados, é preciso um servidor (veja `src/data/storage.ts`).
+- O PIN fica em hash junto com os dados. Ele impede o uso casual; quem protege o banco é a senha do clube.
+
+## Dados compartilhados (Supabase)
+
+Com o Supabase configurado, os dados ficam num banco na nuvem e todos os aparelhos dos presidentes veem as mesmas informações, quase na hora.
+
+1. Crie um projeto grátis em supabase.com.
+2. Abra `supabase/setup.sql`, troque `TROQUE-ESTA-SENHA` pela senha do clube e rode o arquivo inteiro no SQL Editor do projeto.
+3. Em Project Settings → API (ou Data API), copie a Project URL e a chave pública (anon / publishable).
+4. Coloque as duas no GitHub em Settings → Secrets and variables → Actions → Variables, com os nomes `SUPABASE_URL` e `SUPABASE_KEY`, e rode a publicação de novo. (Para rodar no computador, use as variáveis `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY`.)
+5. No primeiro acesso, cada aparelho pede a senha do clube uma vez.
+
+Como funciona (`src/data/cloud.ts` e `src/data/rows.ts`):
+- Cada jogador, lançamento, pagamento, sorteio e PIN é uma linha separada no banco. Dois presidentes mexendo em coisas diferentes ao mesmo tempo não apagam o trabalho um do outro; na mesma coisa, vale a última alteração.
+- Os dados continuam guardados no aparelho. Sem internet o app funciona e envia as mudanças quando a conexão volta (a bolinha ao lado do nome mostra a situação).
+- O primeiro aparelho a conectar com o banco vazio envia o que tem nele. Os aparelhos seguintes recebem os dados do banco.
+- Sem Supabase configurado, o app funciona como antes, só no aparelho.
 
 ## Estrutura
 

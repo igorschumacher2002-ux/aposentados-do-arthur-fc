@@ -197,7 +197,7 @@ export function Settings() {
             <button
               className="btn btn-danger"
               onClick={async () => {
-                if (await confirm({ title: 'Apagar todos os dados?', message: 'Jogadores, partidas, histórico e configurações serão apagados deste navegador. Esta ação não pode ser desfeita.', confirmLabel: 'Apagar tudo', danger: true })) {
+                if (await confirm({ title: 'Apagar todos os dados?', message: s.cloud === 'off' ? 'Jogadores, partidas, histórico e configurações serão apagados deste navegador. Esta ação não pode ser desfeita.' : 'Jogadores, partidas, histórico, financeiro e PINs serão apagados de TODOS os aparelhos do clube. Esta ação não pode ser desfeita.', confirmLabel: 'Apagar tudo', danger: true })) {
                   s.resetAll();
                   toast('Todos os dados foram apagados.');
                 }

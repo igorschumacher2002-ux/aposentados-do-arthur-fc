@@ -1,5 +1,5 @@
 import { Component, useEffect, type ReactNode } from 'react';
-import { AccessGate } from './components/AccessGate';
+import { AccessGate, ClubGate } from './components/AccessGate';
 import { AppShell } from './components/AppShell';
 import { BallIcon, ConfirmHost, ToastHost } from './components/ui';
 import { useRoute } from './lib/router';
@@ -40,6 +40,7 @@ export function App() {
   const theme = useAppStore((s) => s.settings.theme);
   const init = useAppStore((s) => s.init);
   const session = useAppStore((s) => s.session);
+  const needClubKey = useAppStore((s) => s.needClubKey);
 
   useEffect(() => {
     void init();
@@ -54,6 +55,15 @@ export function App() {
         <BallIcon size={44} className="anim-spin text-accent" />
         Carregando…
       </div>
+    );
+  }
+
+  if (needClubKey) {
+    return (
+      <>
+        <ClubGate />
+        <ToastHost />
+      </>
     );
   }
 

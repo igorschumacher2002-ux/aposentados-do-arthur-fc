@@ -136,3 +136,58 @@ export function AccessGate() {
     </div>
   );
 }
+
+/** Primeira vez neste aparelho: liga o app ao banco do clube. */
+export function ClubGate() {
+  const connectClub = useAppStore((s) => s.connectClub);
+  const [key, setKey] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    const res = await connectClub(key);
+    setBusy(false);
+    if (!res.ok) setError(res.error);
+  };
+
+  return (
+    <div className="grass-hero flex min-h-dvh items-start justify-center px-4 py-10 sm:items-center">
+      <form onSubmit={submit} className="card anim-pop flex w-full max-w-md flex-col gap-5 p-6 shadow-[var(--shadow)] sm:p-8">
+        <div className="flex flex-col items-center gap-3 text-center">
+          <Crest size={64} />
+          <div>
+            <h1 className="text-[34px] font-extrabold uppercase leading-none">Aposentados</h1>
+            <p className="font-display text-lg font-bold uppercase tracking-[0.18em] text-accent">do Arthur F.C</p>
+          </div>
+          <p className="text-muted">Digite a senha do clube para ligar este aparelho aos dados da diretoria. Só é pedida uma vez.</p>
+        </div>
+        <label className="flex flex-col gap-1.5">
+          <span className="label">Senha do clube</span>
+          <input
+            id="club-key"
+            className="input !h-12 text-lg"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            value={key}
+            onChange={(e) => {
+              setKey(e.target.value);
+              setError(null);
+            }}
+          />
+        </label>
+        {error && (
+          <p className="text-sm text-danger" role="alert">
+            {error}
+          </p>
+        )}
+        <button className="btn btn-primary btn-lg" type="submit" disabled={busy || !key.trim()}>
+          {busy ? 'Conectando…' : 'Conectar'}
+        </button>
+      </form>
+    </div>
+  );
+}

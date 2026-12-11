@@ -46,7 +46,7 @@ export function toRows(d: AppData): RowMap {
   const { adminPins: _pins, ...settings } = d.settings;
   void _pins;
   m.set('meta:settings', stable(settings));
-  m.set('meta:fees', stable({ monthlyFee: d.finance.monthlyFee, guestFee: d.finance.guestFee }));
+  m.set('meta:fees', stable({ courtFee: d.finance.courtFee, gameCosts: d.finance.gameCosts }));
   m.set('meta:draft', stable(d.draft));
   m.set('meta:current', stable(d.currentId));
   return m;
@@ -60,7 +60,7 @@ export function fromRows(m: RowMap, base: AppData): AppData {
   const history: DrawRecord[] = [];
   const adminPins: Record<string, string> = {};
   let settings: Omit<Settings, 'adminPins'> | undefined;
-  let fees: { monthlyFee: number; guestFee: number } | undefined;
+  let fees: { courtFee?: number; gameCosts?: Record<string, number> } | undefined;
   let draft: AppData['draft'] | undefined;
   let currentId: string | null | undefined;
 
@@ -102,7 +102,11 @@ export function fromRows(m: RowMap, base: AppData): AppData {
     version: 1,
     players,
     stats,
-    finance: { monthlyFee: fees?.monthlyFee ?? base.finance.monthlyFee, guestFee: fees?.guestFee ?? base.finance.guestFee, payments },
+    finance: {
+      courtFee: Number.isFinite(fees?.courtFee) ? fees!.courtFee! : base.finance.courtFee,
+      gameCosts: fees?.gameCosts && typeof fees.gameCosts === 'object' ? fees.gameCosts : base.finance.gameCosts,
+      payments: payments.filter((p) => p.kind === 'jogo'),
+    },
     draft: draft ?? base.draft,
     history,
     currentId: cur && history.some((r) => r.id === cur) ? cur : null,

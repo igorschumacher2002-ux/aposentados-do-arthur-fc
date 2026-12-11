@@ -7,7 +7,7 @@ const base = (players: Player[] = []): AppData => ({
   version: 1,
   players,
   stats: [],
-  finance: { monthlyFee: 5000, guestFee: 1500, payments: [] },
+  finance: { courtFee: 16000, gameCosts: { '2026-12-09': 18000 }, payments: [] },
   draft: { match: { name: '', date: '2026-12-10', time: '', location: '' }, participantIds: [], benchIds: [], guests: [], config: {} as AppData['draft']['config'] },
   history: [],
   currentId: null,
@@ -21,7 +21,8 @@ describe('sincronização por linhas', () => {
     const back = fromRows(toRows(d), base());
     expect(back.players.map((p) => p.id)).toEqual(['b', 'a']);
     expect(back.settings.adminPins).toEqual({ igor: 'h1' });
-    expect(back.finance.monthlyFee).toBe(5000);
+    expect(back.finance.courtFee).toBe(16000);
+    expect(back.finance.gameCosts).toEqual({ '2026-12-09': 18000 });
   });
 
   it('JSON canônico não depende da ordem das chaves', () => {

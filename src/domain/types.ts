@@ -44,11 +44,16 @@ export type PaymentStatus = 'pago' | 'isento';
 
 export interface Payment {
   id: string;
-  kind: 'mensalidade' | 'diaria';
-  /** Mensalidade: jogador do elenco e mês (AAAA-MM). */
+  /** "jogo": parte da quadra de um jogo. Os outros tipos são de versões antigas e são ignorados. */
+  kind: 'jogo' | 'mensalidade' | 'diaria';
+  /** Data do jogo (AAAA-MM-DD). */
+  date?: string;
+  /** Jogador do elenco ou convidado que pagou. */
+  personId?: string;
+  personName?: string;
+  /** Campos de versões antigas. */
   playerId?: string;
   month?: string;
-  /** Diária: convidado de um dia de jogo. */
   recordId?: string;
   guestId?: string;
   guestName?: string;
@@ -60,9 +65,10 @@ export interface Payment {
 }
 
 export interface Finance {
-  /** Valores em centavos. */
-  monthlyFee: number;
-  guestFee: number;
+  /** Valor padrão da quadra por jogo, em centavos. */
+  courtFee: number;
+  /** Valor da quadra mudado só em um jogo (data → centavos). */
+  gameCosts: Record<string, number>;
   payments: Payment[];
 }
 

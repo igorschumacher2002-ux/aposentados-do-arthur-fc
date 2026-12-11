@@ -1,15 +1,15 @@
-import { CalendarPlus, Check, LayoutGrid, List, ListPlus, Pencil, Plus, Search, Trash2, UserPlus, Users, Wallet, X } from 'lucide-react';
+import { CalendarPlus, LayoutGrid, List, ListPlus, Pencil, Plus, Search, Trash2, UserPlus, Users, Wallet, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Avatar, ImportModal, LevelStars, PlayerFormModal, PlayerTags } from '../components/players';
 import { StatEntryModal } from '../components/stats';
 import { Checkbox, cn, confirm, EmptyState, PageHeader, toast } from '../components/ui';
 import { displayName, isGK } from '../domain/draw';
-import { monthLabel, monthlyState, monthOf, type MonthlyState } from '../domain/finance';
+import { debtOf, formatMoney, gameDays } from '../domain/finance';
 import { nameKey } from '../domain/players';
 import { formatAvg, totalsOf, type PlayerTotals } from '../domain/stats';
 import type { Player } from '../domain/types';
 import { navigate } from '../lib/router';
-import { todayIso, useAppStore } from '../store/useAppStore';
+import { useAppStore } from '../store/useAppStore';
 
 type Filter = 'todos' | 'goleiros' | 'linha' | 'devendo';
 type Sort = 'nome' | 'gols' | 'assist' | 'nivel' | 'jogos' | 'media';
@@ -32,18 +32,18 @@ const readView = (): View => {
   }
 };
 
-function FeeChip({ state, onToggle, month }: { state: MonthlyState; onToggle: () => void; month: string }) {
+function DebtChip({ debt }: { debt: { amount: number; games: number } }) {
   return (
     <button
       onClick={(e) => {
         e.stopPropagation();
-        onToggle();
+        navigate('financeiro');
       }}
-      className={cn('chip !h-7 transition hover:brightness-110', state === 'pago' ? 'chip-accent' : state === 'isento' ? '' : 'chip-warn')}
-      title={state === 'pendente' ? 'Toque para marcar como pago' : 'Toque para desfazer'}
-      aria-label={`Mensalidade de ${monthLabel(month)}: ${state}. ${state === 'pendente' ? 'Marcar como paga' : 'Desfazer'}`}
+      className={cn('chip !h-7 transition hover:brightness-110', debt.amount ? 'chip-warn' : 'chip-accent')}
+      title="Ver no Financeiro"
+      aria-label={debt.amount ? `Deve ${formatMoney(debt.amount)} de ${debt.games} jogo${debt.games === 1 ? '' : 's'}. Abrir Financeiro` : 'Em dia. Abrir Financeiro'}
     >
-      <Wallet size={12} /> {monthLabel(month, true)} · {state === 'pago' ? 'Pago' : state === 'isento' ? 'Isento' : 'Deve'}
+      <Wallet size={12} /> {debt.amount ? `Deve ${formatMoney(debt.amount)}` : 'Em dia'}
     </button>
   );
 }
@@ -58,7 +58,7 @@ function StatCell({ label, value, strong }: { label: string; value: string | num
 }
 
 export function Players() {
-  const { players, stats, finance, removePlayers, draft, setParticipants, openProfile, setMonthly } = useAppStore();
+  const { players, stats, finance, history, removePlayers, draft, setParticipants, openProfile } = useAppStore();
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('todos');
   const [sort, setSort] = useState<Sort>('nome');
@@ -67,7 +67,9 @@ export function Players() {
   const [editing, setEditing] = useState<Player | 'new' | null>(null);
   const [launching, setLaunching] = useState<Player | null>(null);
   const [importing, setImporting] = useState(false);
-  const month = monthOf(todayIso());
+  const days = useMemo(() => gameDays(history, finance), [history, finance]);
+  const debtsById = useMemo(() => new Map(players.map((p) => [p.id, debtOf(p.id, days, finance.payments)])), [players, days, finance.payments]);
+  const debt = (p: Player) => debtsById.get(p.id) ?? { amount: 0, games: 0 };
 
   const setView = (v: View) => {
     setViewState(v);
@@ -97,11 +99,11 @@ export function Players() {
     };
     return players
       .filter((p) =>
-        filter === 'goleiros' ? isGK(p) : filter === 'linha' ? !isGK(p) : filter === 'devendo' ? monthlyState(finance.payments, p.id, month) === 'pendente' : true,
+        filter === 'goleiros' ? isGK(p) : filter === 'linha' ? !isGK(p) : filter === 'devendo' ? debt(p).amount > 0 : true,
       )
       .filter((p) => !q || nameKey(p.name).includes(q) || nameKey(p.nickname ?? '').includes(q))
       .sort((a, b) => by[sort](a, b) || a.name.localeCompare(b.name, 'pt-BR'));
-  }, [players, query, filter, sort, totals, finance.payments, month]);
+  }, [players, query, filter, sort, totals, debtsById]);
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -115,21 +117,14 @@ export function Players() {
     openProfile(p.id);
     navigate('perfil');
   };
-  const toggleFee = (p: Player) => {
-    const state = monthlyState(finance.payments, p.id, month);
-    const next = state === 'pendente' ? 'pago' : 'pendente';
-    setMonthly(p.id, month, next);
-    toast(next === 'pago' ? `${displayName(p)} pagou ${monthLabel(month)}.` : `Pagamento de ${displayName(p)} desfeito.`, next === 'pago' ? 'success' : 'info');
-  };
-
   const remove = async (ids: string[]) => {
     const names = players.filter((p) => ids.includes(p.id)).map((p) => p.name);
     const ok = await confirm({
       title: ids.length === 1 ? 'Excluir jogador?' : `Excluir ${ids.length} jogadores?`,
       message: (
         <>
-          {ids.length === 1 ? <strong className="text-ink">{names[0]}</strong> : 'Os jogadores selecionados'} {ids.length === 1 ? 'sai' : 'saem'} do elenco, junto com gols, assistências e
-          pagamentos. Times já salvos no histórico não mudam.
+          {ids.length === 1 ? <strong className="text-ink">{names[0]}</strong> : 'Os jogadores selecionados'} {ids.length === 1 ? 'sai' : 'saem'} do elenco, junto com gols e
+          assistências. Times já salvos no histórico não mudam.
         </>
       ),
       confirmLabel: 'Excluir',
@@ -142,11 +137,11 @@ export function Players() {
   };
 
   const gks = players.filter(isGK).length;
-  const owing = players.filter((p) => monthlyState(finance.payments, p.id, month) === 'pendente').length;
+  const owing = players.filter((p) => debt(p).amount > 0).length;
 
   return (
     <div>
-      <PageHeader title="Jogadores" subtitle={players.length ? `${players.length} no elenco · ${gks} goleiro${gks === 1 ? '' : 's'} · ${owing} devendo ${monthLabel(month, true)}` : 'O elenco fica salvo para todos os jogos.'}>
+      <PageHeader title="Jogadores" subtitle={players.length ? `${players.length} no elenco · ${gks} goleiro${gks === 1 ? '' : 's'} · ${owing} devendo` : 'O elenco fica salvo para todos os jogos.'}>
         <button className="btn" onClick={() => setImporting(true)}>
           <ListPlus size={17} /> Adicionar vários
         </button>
@@ -200,7 +195,7 @@ export function Players() {
                 ['todos', `Todos (${players.length})`],
                 ['goleiros', `Goleiros (${gks})`],
                 ['linha', `Linha (${players.length - gks})`],
-                ['devendo', `Devendo ${monthLabel(month, true)} (${owing})`],
+                ['devendo', `Devendo (${owing})`],
               ] as [Filter, string][]
             ).map(([f, label]) => (
               <button
@@ -234,16 +229,6 @@ export function Players() {
                   }}
                 >
                   <CalendarPlus size={15} /> Jogo do dia
-                </button>
-                <button
-                  className="btn btn-sm"
-                  onClick={() => {
-                    for (const id of selected) setMonthly(id, month, 'pago');
-                    toast(`${selected.size} mensalidade${selected.size === 1 ? '' : 's'} de ${monthLabel(month)} marcada${selected.size === 1 ? '' : 's'} como paga${selected.size === 1 ? '' : 's'}.`);
-                    setSelected(new Set());
-                  }}
-                >
-                  <Check size={15} /> Pagaram {monthLabel(month, true)}
                 </button>
                 <button className="btn btn-sm btn-danger" onClick={() => remove([...selected])}>
                   <Trash2 size={15} /> Excluir
@@ -288,7 +273,7 @@ export function Players() {
                       <StatCell label="G/J" value={formatAvg(t.goalsPerGame)} strong />
                     </div>
                     <div className="flex items-center gap-1.5">
-                      <FeeChip state={monthlyState(finance.payments, p.id, month)} onToggle={() => toggleFee(p)} month={month} />
+                      <DebtChip debt={debt(p)} />
                       <div className="ml-auto flex gap-1">
                         <button
                           className="btn btn-sm"
@@ -337,7 +322,7 @@ export function Players() {
                       </div>
                     </div>
                     <span className="hidden sm:block">
-                      <FeeChip state={monthlyState(finance.payments, p.id, month)} onToggle={() => toggleFee(p)} month={month} />
+                      <DebtChip debt={debt(p)} />
                     </span>
                     <button
                       className="btn btn-ghost btn-icon"

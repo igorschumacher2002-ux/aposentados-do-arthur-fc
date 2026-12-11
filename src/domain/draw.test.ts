@@ -347,63 +347,65 @@ describe('estatísticas e nível automático', () => {
   });
 });
 
-import { chargeMessage, formatMoney, guestsOfMonth, monthLabel, monthlyState, monthSummary, parseMoney, shiftMonth } from './finance';
+import { chargeMessage, debtOf, debts, formatMoney, gameDays, gameSummary, parseMoney, shareOf } from './finance';
 import type { DrawRecord, Payment } from './types';
 
-describe('financeiro', () => {
-  const players = makePlayers(4);
-  const pay = (playerId: string, status: 'pago' | 'isento', month = '2026-12', amount = 5000): Payment => ({
-    id: `${playerId}-${month}`,
-    kind: 'mensalidade',
-    playerId,
-    month,
-    status,
-    amount,
-    at: 0,
-    by: 'igor',
-  });
-  const record = (date: string, guests: string[]): DrawRecord =>
+describe('financeiro por jogo', () => {
+  const players = makePlayers(10);
+  const record = (date: string, guests: string[], createdAt = 1, count = 10): DrawRecord =>
     ({
-      id: `r-${date}`,
+      id: `r-${date}-${createdAt}`,
+      createdAt,
       match: { name: 'Quarta', date, time: '', location: '' },
-      players: [...players, ...guests.map((g, i) => ({ id: `guest-${i}`, name: g, isGoalkeeper: false, isGuest: true, createdAt: 0 }))],
+      players: [...players.slice(0, count), ...guests.map((g, i) => ({ id: `guest-${i}`, name: g, isGoalkeeper: false, isGuest: true, createdAt: 0 }))],
     }) as unknown as DrawRecord;
+  const pay = (date: string, personId: string, amount: number): Payment => ({ id: `${date}-${personId}`, kind: 'jogo', date, personId, status: 'pago', amount, at: 0, by: 'igor' });
+  const fin = { courtFee: 16000, gameCosts: {} as Record<string, number> };
 
-  it('conta pagos, isentos e pendentes do mês', () => {
-    const payments = [pay('p1', 'pago'), pay('p2', 'isento'), pay('p3', 'pago', '2026-11')];
-    expect(monthlyState(payments, 'p1', '2026-12')).toBe('pago');
-    expect(monthlyState(payments, 'p3', '2026-12')).toBe('pendente');
-    const s = monthSummary(players, payments, [], '2026-12', 5000, 1500);
-    expect(s).toMatchObject({ total: 4, paid: 1, exempt: 1, pending: 2, collected: 5000, pendingAmount: 10000 });
+  it('divide a quadra entre todos que foram, convidados inclusive', () => {
+    const [day] = gameDays([record('2026-12-09', ['Primo do João'])], fin);
+    expect(day.attendees).toHaveLength(11);
+    expect(day.share).toBe(1455); // 160 ÷ 11 = 14,545… → R$ 14,55
+    expect(day.share * 11).toBeGreaterThanOrEqual(16000);
+    const [even] = gameDays([record('2026-12-02', [], 1, 8)], fin);
+    expect(even.share).toBe(2000); // 160 ÷ 8 = R$ 20,00
+    expect(shareOf(16000, 0)).toBe(0);
   });
 
-  it('cobra diária só dos convidados que jogaram no mês', () => {
-    const history = [record('2026-12-02', ['Primo do João']), record('2026-11-25', ['Outro'])];
-    const guests = guestsOfMonth(history, '2026-12');
-    expect(guests.map((g) => g.guest.name)).toEqual(['Primo do João']);
-    const paid: Payment = { id: 'd', kind: 'diaria', recordId: 'r-2026-12-02', guestId: 'guest-0', status: 'pago', amount: 1500, at: 0, by: 'vitor' };
-    expect(monthSummary(players, [], history, '2026-12', 5000, 1500)).toMatchObject({ guestsPending: 1, pendingAmount: 4 * 5000 + 1500 });
-    expect(monthSummary(players, [paid], history, '2026-12', 5000, 1500)).toMatchObject({ guestsPaid: 1, collected: 1500 });
+  it('um jogo por data: vale o sorteio mais recente do dia', () => {
+    const days = gameDays([record('2026-12-09', [], 1, 6), record('2026-12-09', ['Convidado'], 2, 10), record('2026-12-02', [], 1)], fin);
+    expect(days.map((d) => d.date)).toEqual(['2026-12-09', '2026-12-02']);
+    expect(days[0].attendees).toHaveLength(11);
+  });
+
+  it('valor da quadra diferente em um jogo só', () => {
+    const [day] = gameDays([record('2026-12-09', [])], { courtFee: 16000, gameCosts: { '2026-12-09': 20000 } });
+    expect(day).toMatchObject({ cost: 20000, share: 2000, customCost: true });
+  });
+
+  it('soma pagos, pendentes e dívidas de cada um', () => {
+    const days = gameDays([record('2026-12-09', ['Primo']), record('2026-12-02', [])], fin);
+    const payments = [pay('2026-12-09', 'p1', 1455), pay('2026-12-09', 'guest-0', 1455), pay('2026-12-02', 'p1', 1600)];
+    expect(gameSummary(days[0], payments)).toMatchObject({ paid: 2, pending: 9, collected: 2910, pendingAmount: 9 * 1455 });
+    expect(debtOf('p1', days, payments)).toEqual({ amount: 0, games: 0 });
+    expect(debtOf('p2', days, payments)).toEqual({ amount: 1455 + 1600, games: 2 });
+    const list = debts(days, payments);
+    expect(list[0]).toMatchObject({ amount: 1455 + 1600 });
+    expect(list.some((d) => d.id === 'guest-0')).toBe(false);
   });
 
   it('formata e lê valores em reais', () => {
-    expect(formatMoney(5000).replace(/\s/g, ' ')).toBe('R$ 50,00');
-    expect(parseMoney('50')).toBe(5000);
+    expect(formatMoney(16000).replace(/\s/g, ' ')).toBe('R$ 160,00');
+    expect(parseMoney('160')).toBe(16000);
     expect(parseMoney('R$ 1.234,56')).toBe(123456);
     expect(parseMoney('abc')).toBeNull();
   });
 
-  it('navega entre os meses', () => {
-    expect(shiftMonth('2026-12', 1)).toBe('2027-01');
-    expect(shiftMonth('2026-01', -1)).toBe('2025-12');
-    expect(monthLabel('2026-12')).toBe('dezembro de 2026');
-    expect(monthLabel('2026-12', true)).toBe('dez/26');
-  });
-
-  it('monta a mensagem de cobrança', () => {
-    const msg = chargeMessage('Aposentados do Arthur F.C', '2026-12', 5000, ['Pedro', 'Lucas'], 'chave@pix.com');
+  it('monta a mensagem de cobrança do jogo', () => {
+    const [day] = gameDays([record('2026-12-09', [], 1, 8)], fin);
+    const msg = chargeMessage('Aposentados do Arthur F.C', day, '09/12', ['Pedro', 'Lucas'], 'chave@pix.com');
+    expect(msg).toContain('÷ 8 jogadores');
     expect(msg).toContain('Ainda não pagaram (2)');
-    expect(msg).toContain('• Lucas');
     expect(msg).toContain('Pix: chave@pix.com');
   });
 });

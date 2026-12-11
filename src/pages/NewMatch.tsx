@@ -342,7 +342,7 @@ export function NewMatch() {
                 <Ticket size={20} className="text-accent" /> Convidados <span className="tnum text-accent">{draft.guests.length}</span>
               </h2>
             </div>
-            <p className="mb-3 text-sm text-muted">Quem vem só hoje. O convidado entra na escalação e no sorteio, mas não fica salvo no elenco. A diária dele aparece no Financeiro.</p>
+            <p className="mb-3 text-sm text-muted">Quem vem só hoje. O convidado entra na escalação e no sorteio, mas não fica salvo no elenco. Ele também entra na divisão da quadra no Financeiro.</p>
             <form onSubmit={addGuest} className="flex flex-wrap items-center gap-2">
               <input id="guest-name" className="input min-w-0 flex-1 basis-48" placeholder="Nome do convidado" maxLength={60} value={guestName} onChange={(e) => setGuestName(e.target.value)} />
               <select id="guest-level" className="input !w-auto" value={guestLevel} onChange={(e) => setGuestLevel(e.target.value)} aria-label="Nível do convidado">

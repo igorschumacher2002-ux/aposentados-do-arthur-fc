@@ -1,16 +1,15 @@
-/** Financeiro: mensalidades do elenco e diárias de convidados. Funções puras. */
-import type { DrawRecord, Payment, PaymentStatus, Player } from './types';
+/**
+ * Financeiro por jogo: o valor da quadra é dividido entre todos que foram
+ * naquele jogo (elenco e convidados). Funções puras.
+ */
+import { displayName } from './draw';
+import type { DrawRecord, Finance, Payment } from './types';
 
-export type MonthlyState = PaymentStatus | 'pendente';
+/** Valor padrão da quadra, em centavos. */
+export const DEFAULT_COURT_FEE = 16000;
 
 /** "2026-12-10" → "2026-12". */
 export const monthOf = (date: string) => date.slice(0, 7);
-
-export function shiftMonth(month: string, delta: number): string {
-  const [y, m] = month.split('-').map(Number);
-  const d = new Date(y, m - 1 + delta, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-}
 
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export function monthLabel(month: string, short = false): string {
@@ -30,77 +29,128 @@ export function parseMoney(text: string): number | null {
   return Math.round(Number(clean) * 100);
 }
 
-export function monthlyPayment(payments: Payment[], playerId: string, month: string): Payment | undefined {
-  return payments.find((p) => p.kind === 'mensalidade' && p.playerId === playerId && p.month === month);
+/** Parte de cada um, arredondada para cima no centavo (a quadra sempre fecha). */
+export const shareOf = (cost: number, people: number) => (people > 0 ? Math.ceil(cost / people) : 0);
+
+export interface Attendee {
+  id: string;
+  name: string;
+  isGuest: boolean;
 }
 
-export function monthlyState(payments: Payment[], playerId: string, month: string): MonthlyState {
-  return monthlyPayment(payments, playerId, month)?.status ?? 'pendente';
-}
-
-export interface MonthSummary {
-  total: number;
-  paid: number;
-  exempt: number;
-  pending: number;
-  /** Centavos recebidos de mensalidades e diárias. */
-  collected: number;
-  /** Centavos que faltam receber (mensalidades pendentes + diárias pendentes). */
-  pendingAmount: number;
-  guestsPaid: number;
-  guestsPending: number;
-}
-
-export interface GuestDay {
-  recordId: string;
+export interface GameDay {
   date: string;
+  recordId: string;
   matchName: string;
-  guest: Player;
+  attendees: Attendee[];
+  /** Valor da quadra neste jogo (centavos). */
+  cost: number;
+  /** Valor por jogador (centavos). */
+  share: number;
+  /** O valor foi mudado só para este jogo. */
+  customCost: boolean;
 }
 
-/** Convidados que jogaram no mês, um por dia de jogo. */
-export function guestsOfMonth(history: DrawRecord[], month: string): GuestDay[] {
-  const out: GuestDay[] = [];
+/**
+ * Um jogo por data: vale o sorteio mais recente daquele dia (sortear de novo
+ * no mesmo dia não cria uma cobrança a mais). Mais recentes primeiro.
+ */
+export function gameDays(history: DrawRecord[], finance: Pick<Finance, 'courtFee' | 'gameCosts'>): GameDay[] {
+  const byDate = new Map<string, DrawRecord>();
   for (const r of history) {
-    if (monthOf(r.match.date || '') !== month) continue;
-    for (const g of r.players) if (g.isGuest) out.push({ recordId: r.id, date: r.match.date, matchName: r.match.name, guest: g });
+    const date = r.match?.date;
+    if (!date) continue;
+    const prev = byDate.get(date);
+    if (!prev || r.createdAt > prev.createdAt) byDate.set(date, r);
   }
-  return out.sort((a, b) => b.date.localeCompare(a.date) || a.guest.name.localeCompare(b.guest.name, 'pt-BR'));
+  return [...byDate.entries()]
+    .sort((a, b) => b[0].localeCompare(a[0]))
+    .map(([date, r]) => {
+      const custom = finance.gameCosts?.[date];
+      const cost = Number.isFinite(custom) ? (custom as number) : finance.courtFee;
+      const attendees = r.players
+        .map((p) => ({ id: p.id, name: displayName(p), isGuest: !!p.isGuest }))
+        .sort((a, b) => Number(a.isGuest) - Number(b.isGuest) || a.name.localeCompare(b.name, 'pt-BR'));
+      return { date, recordId: r.id, matchName: r.match.name, attendees, cost, share: shareOf(cost, attendees.length), customCost: Number.isFinite(custom) };
+    });
 }
 
-export function guestPayment(payments: Payment[], recordId: string, guestId: string): Payment | undefined {
-  return payments.find((p) => p.kind === 'diaria' && p.recordId === recordId && p.guestId === guestId);
+export function gamePayment(payments: Payment[], date: string, personId: string): Payment | undefined {
+  return payments.find((p) => p.kind === 'jogo' && p.date === date && p.personId === personId);
 }
 
-export function monthSummary(players: Player[], payments: Payment[], history: DrawRecord[], month: string, monthlyFee: number, guestFee: number): MonthSummary {
-  const s: MonthSummary = { total: players.length, paid: 0, exempt: 0, pending: 0, collected: 0, pendingAmount: 0, guestsPaid: 0, guestsPending: 0 };
-  for (const p of players) {
-    const pay = monthlyPayment(payments, p.id, month);
-    if (pay?.status === 'pago') {
+export interface GameSummary {
+  paid: number;
+  pending: number;
+  collected: number;
+  pendingAmount: number;
+}
+
+export function gameSummary(day: GameDay, payments: Payment[]): GameSummary {
+  const s: GameSummary = { paid: 0, pending: 0, collected: 0, pendingAmount: 0 };
+  for (const a of day.attendees) {
+    const pay = gamePayment(payments, day.date, a.id);
+    if (pay) {
       s.paid++;
       s.collected += pay.amount;
-    } else if (pay?.status === 'isento') s.exempt++;
-    else {
+    } else {
       s.pending++;
-      s.pendingAmount += monthlyFee;
-    }
-  }
-  for (const g of guestsOfMonth(history, month)) {
-    const pay = guestPayment(payments, g.recordId, g.guest.id);
-    if (pay?.status === 'pago') {
-      s.guestsPaid++;
-      s.collected += pay.amount;
-    } else if (pay?.status !== 'isento') {
-      s.guestsPending++;
-      s.pendingAmount += guestFee;
+      s.pendingAmount += day.share;
     }
   }
   return s;
 }
 
-/** Mensagem de cobrança para o grupo do WhatsApp. */
-export function chargeMessage(club: string, month: string, fee: number, pendingNames: string[], pix?: string): string {
-  const lines = [`⚽ *${club}*`, `Mensalidade de ${monthLabel(month)}: ${formatMoney(fee)}`, '', `Ainda não pagaram (${pendingNames.length}):`, ...pendingNames.map((n) => `• ${n}`)];
+export interface Debt {
+  id: string;
+  name: string;
+  isGuest: boolean;
+  dates: string[];
+  amount: number;
+}
+
+/** Quem deve, somando todos os jogos em aberto. Maior dívida primeiro. */
+export function debts(days: GameDay[], payments: Payment[]): Debt[] {
+  const map = new Map<string, Debt>();
+  for (const d of days) {
+    for (const a of d.attendees) {
+      if (gamePayment(payments, d.date, a.id)) continue;
+      const cur = map.get(a.id) ?? { id: a.id, name: a.name, isGuest: a.isGuest, dates: [], amount: 0 };
+      cur.dates.push(d.date);
+      cur.amount += d.share;
+      map.set(a.id, cur);
+    }
+  }
+  return [...map.values()].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
+/** Quanto um jogador do elenco deve (centavos) e em quantos jogos. */
+export function debtOf(playerId: string, days: GameDay[], payments: Payment[]): { amount: number; games: number } {
+  let amount = 0;
+  let games = 0;
+  for (const d of days) {
+    if (!d.attendees.some((a) => a.id === playerId) || gamePayment(payments, d.date, playerId)) continue;
+    amount += d.share;
+    games++;
+  }
+  return { amount, games };
+}
+
+/** Total recebido em jogos de um mês. */
+export function collectedInMonth(payments: Payment[], month: string): number {
+  return payments.filter((p) => p.kind === 'jogo' && p.date && monthOf(p.date) === month).reduce((s, p) => s + p.amount, 0);
+}
+
+/** Mensagem de cobrança de um jogo para o grupo do WhatsApp. */
+export function chargeMessage(club: string, day: GameDay, dateLabel: string, pendingNames: string[], pix?: string): string {
+  const lines = [
+    `⚽ *${club}*`,
+    `Jogo de ${dateLabel}`,
+    `Quadra: ${formatMoney(day.cost)} ÷ ${day.attendees.length} jogadores = *${formatMoney(day.share)} cada*`,
+    '',
+    `Ainda não pagaram (${pendingNames.length}):`,
+    ...pendingNames.map((n) => `• ${n}`),
+  ];
   if (pix?.trim()) lines.push('', `Pix: ${pix.trim()}`);
   return lines.join('\n');
 }

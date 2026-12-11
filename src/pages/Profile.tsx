@@ -3,15 +3,15 @@ import { useMemo, useState } from 'react';
 import { Avatar, GkBadge, LevelStars, PlayerFormModal } from '../components/players';
 import { announceLevel, StatEntryModal } from '../components/stats';
 import { adminName } from '../domain/club';
-import { formatMoney, monthLabel, monthlyPayment, monthOf, shiftMonth, type MonthlyState } from '../domain/finance';
+import { debtOf, formatMoney, gameDays, gamePayment } from '../domain/finance';
 import { cn, confirm, EmptyState, toast } from '../components/ui';
-import { isGK } from '../domain/draw';
+import { displayName, isGK } from '../domain/draw';
 import { LEVELS, POSITION_BY_ID } from '../domain/positions';
 import { formatDate } from '../domain/share';
 import { autoLevelStatus, formatAvg, LEVEL_THRESHOLDS, MIN_GAMES_FOR_AUTO_LEVEL, totalsOf } from '../domain/stats';
 import type { StatEntry } from '../domain/types';
 import { navigate } from '../lib/router';
-import { todayIso, useAppStore } from '../store/useAppStore';
+import { useAppStore } from '../store/useAppStore';
 
 function Tile({ label, value, strong, className }: { label: string; value: string | number; strong?: boolean; className?: string }) {
   return (
@@ -43,8 +43,9 @@ export function Profile() {
   }
 
   const own = false;
-  const thisMonth = monthOf(todayIso());
-  const months = Array.from({ length: 6 }, (_, i) => shiftMonth(thisMonth, -i));
+  const allDays = gameDays(s.history, s.finance);
+  const myDays = allDays.filter((d) => d.attendees.some((a) => a.id === player.id)).slice(0, 6);
+  const myDebt = debtOf(player.id, allDays, s.finance.payments);
   const totals = totalsOf(entries);
   const status = autoLevelStatus(player, totals);
 
@@ -155,36 +156,38 @@ export function Profile() {
           </section>
 
           <section className="card flex flex-col gap-3 p-5">
-            <h2 className="flex items-center gap-2 text-2xl font-bold uppercase">
-              <Wallet size={20} className="text-accent" /> Mensalidades
-            </h2>
-            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {months.map((m) => {
-                const pay = monthlyPayment(s.finance.payments, player.id, m);
-                const state: MonthlyState = pay?.status ?? 'pendente';
-                return (
-                  <li key={m}>
-                    <button
-                      className={cn(
-                        'flex w-full flex-col items-start rounded-xl border px-3 py-2 text-left transition',
-                        state === 'pago' ? 'border-accent/50 bg-accent/10' : state === 'isento' ? 'border-line bg-bg' : 'border-warn/40 bg-warn/10',
-                      )}
-                      title={state === 'pendente' ? 'Marcar como pago' : 'Desfazer'}
-                      onClick={() => {
-                        s.setMonthly(player.id, m, state === 'pendente' ? 'pago' : 'pendente');
-                        toast(state === 'pendente' ? `${monthLabel(m)} marcado como pago.` : `Pagamento de ${monthLabel(m)} desfeito.`, state === 'pendente' ? 'success' : 'info');
-                      }}
-                    >
-                      <span className="font-display text-lg font-bold uppercase">{monthLabel(m, true)}</span>
-                      <span className={cn('text-xs font-semibold', state === 'pago' ? 'text-accent' : state === 'isento' ? 'text-muted' : 'text-warn')}>
-                        {state === 'pago' ? `Pago${pay?.amount ? ` · ${formatMoney(pay.amount)}` : ''}` : state === 'isento' ? 'Isento' : 'Pendente'}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-            <p className="text-xs text-muted">Toque em um mês para marcar como pago ou desfazer. Isenções ficam no Financeiro.</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="flex items-center gap-2 text-2xl font-bold uppercase">
+                <Wallet size={20} className="text-accent" /> Quadra
+              </h2>
+              <span className={cn('chip', myDebt.amount ? 'chip-warn' : 'chip-accent')}>{myDebt.amount ? `Deve ${formatMoney(myDebt.amount)}` : 'Em dia'}</span>
+            </div>
+            {myDays.length === 0 ? (
+              <p className="text-sm text-muted">Ainda não jogou nenhum jogo sorteado pelo app.</p>
+            ) : (
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {myDays.map((d) => {
+                  const pay = gamePayment(s.finance.payments, d.date, player.id);
+                  const me = { id: player.id, name: displayName(player), isGuest: false };
+                  return (
+                    <li key={d.date}>
+                      <button
+                        className={cn('flex w-full flex-col items-start rounded-xl border px-3 py-2 text-left transition', pay ? 'border-accent/50 bg-accent/10' : 'border-warn/40 bg-warn/10')}
+                        title={pay ? 'Desfazer' : 'Marcar como pago'}
+                        onClick={() => {
+                          s.setGamePaid(d.date, [me], !pay);
+                          toast(pay ? `Pagamento de ${formatDate(d.date).slice(0, 5)} desfeito.` : `Jogo de ${formatDate(d.date).slice(0, 5)} pago.`, pay ? 'info' : 'success');
+                        }}
+                      >
+                        <span className="font-display text-lg font-bold uppercase">{formatDate(d.date).slice(0, 5)}</span>
+                        <span className={cn('tnum text-xs font-semibold', pay ? 'text-accent' : 'text-warn')}>{pay ? `Pago · ${formatMoney(pay.amount)}` : `Deve ${formatMoney(d.share)}`}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            <p className="text-xs text-muted">Toque em um jogo para marcar como pago ou desfazer. A quadra é dividida entre quem foi.</p>
           </section>
         </div>
 

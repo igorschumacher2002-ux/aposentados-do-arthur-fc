@@ -10,12 +10,12 @@ import { teamColor } from '../domain/positions';
 import { formatDate } from '../domain/share';
 import { effectiveLevel, hashPin, isValidPin, validateStat, type StatInput } from '../domain/stats';
 import { ADMINS, adminName, CLUB_NAME } from '../domain/club';
-import { guestPayment, monthlyPayment, type MonthlyState } from '../domain/finance';
+import { DEFAULT_COURT_FEE, gameDays, gamePayment, type Attendee } from '../domain/finance';
 import type { AppData, DrawConfig, DrawRecord, Finance, Issue, Level, MatchDraft, MatchInfo, Player, PlayerInput, Session, Settings, StatEntry, TeamResult } from '../domain/types';
 import { uid } from '../lib/rng';
 
 const DEFAULT_SETTINGS: Settings = { theme: 'dark', animation: true, defaultTeamCount: 2, defaultPlayersPerTeam: 6, adminPins: {} };
-const DEFAULT_FINANCE: Finance = { monthlyFee: 0, guestFee: 0, payments: [] };
+const DEFAULT_FINANCE: Finance = { courtFee: DEFAULT_COURT_FEE, gameCosts: {}, payments: [] };
 
 export const todayIso = () => {
   const d = new Date();
@@ -75,9 +75,10 @@ interface AppState {
   logout(): void;
   openProfile(id: string): void;
   // financeiro
-  setFees(patch: Partial<Pick<Finance, 'monthlyFee' | 'guestFee'>>): void;
-  setMonthly(playerId: string, month: string, state: MonthlyState): void;
-  setGuestPaid(recordId: string, guest: Player, paid: boolean): void;
+  setCourtFee(cents: number): void;
+  /** Valor da quadra só neste jogo; null volta ao valor padrão. */
+  setGameCost(date: string, cents: number | null): void;
+  setGamePaid(date: string, people: Attendee[], paid: boolean): void;
   // convidados
   addGuest(input: { name: string; isGoalkeeper: boolean; level?: Level; position?: Player['position'] }): Result<{ guest: Player }>;
   removeGuest(id: string): void;
@@ -178,9 +179,9 @@ function hydrate(data: Partial<AppData> | null): Pick<AppState, 'players' | 'sta
     : [];
   const f = data?.finance;
   const finance: Finance = {
-    monthlyFee: Number.isFinite(f?.monthlyFee) ? f!.monthlyFee : 0,
-    guestFee: Number.isFinite(f?.guestFee) ? f!.guestFee : 0,
-    payments: Array.isArray(f?.payments) ? f!.payments.filter((x) => x && x.id && (x.status === 'pago' || x.status === 'isento')) : [],
+    courtFee: Number.isFinite(f?.courtFee) ? f!.courtFee : DEFAULT_COURT_FEE,
+    gameCosts: f?.gameCosts && typeof f.gameCosts === 'object' ? { ...f.gameCosts } : {},
+    payments: Array.isArray(f?.payments) ? f!.payments.filter((x) => x && x.id && x.kind === 'jogo' && x.date && x.personId) : [],
   };
   const ids = new Set(players.map((p) => p.id));
   const stats = Array.isArray(data?.stats) ? data!.stats!.filter((e) => e && e.id && ids.has(e.playerId) && validateStat(e) === null) : [];
@@ -358,26 +359,36 @@ export const useAppStore = create<AppState>((set, get) => {
       set({ session: null, profileId: null });
     },
 
-    setFees: (patch) => set((s) => ({ finance: { ...s.finance, ...patch } })),
-    setMonthly(playerId, month, state) {
+    setCourtFee: (cents) => get().session && set((s) => ({ finance: { ...s.finance, courtFee: cents } })),
+    setGameCost(date, cents) {
       if (!get().session) return;
       set((s) => {
-        const rest = s.finance.payments.filter((p) => p !== monthlyPayment(s.finance.payments, playerId, month));
-        const payments =
-          state === 'pendente'
-            ? rest
-            : [...rest, { id: uid(), kind: 'mensalidade' as const, playerId, month, status: state, amount: state === 'pago' ? s.finance.monthlyFee : 0, at: Date.now(), by: me() }];
-        return { finance: { ...s.finance, payments } };
+        const gameCosts = { ...s.finance.gameCosts };
+        if (cents === null) delete gameCosts[date];
+        else gameCosts[date] = cents;
+        return { finance: { ...s.finance, gameCosts } };
       });
     },
-    setGuestPaid(recordId, guest, paid) {
+    setGamePaid(date, people, paid) {
       if (!get().session) return;
       set((s) => {
-        const rest = s.finance.payments.filter((p) => p !== guestPayment(s.finance.payments, recordId, guest.id));
-        const payments = paid
-          ? [...rest, { id: uid(), kind: 'diaria' as const, recordId, guestId: guest.id, guestName: guest.name, status: 'pago' as const, amount: s.finance.guestFee, at: Date.now(), by: me() }]
-          : rest;
-        return { finance: { ...s.finance, payments } };
+        const day = gameDays(s.history, s.finance).find((d) => d.date === date);
+        const ids = new Set(people.map((p) => p.id));
+        const rest = s.finance.payments.filter((p) => !(p.kind === 'jogo' && p.date === date && p.personId && ids.has(p.personId)));
+        const added = paid
+          ? people.map((a) => ({
+              id: uid(),
+              kind: 'jogo' as const,
+              date,
+              personId: a.id,
+              personName: a.name,
+              status: 'pago' as const,
+              amount: gamePayment(s.finance.payments, date, a.id)?.amount ?? day?.share ?? 0,
+              at: Date.now(),
+              by: me(),
+            }))
+          : [];
+        return { finance: { ...s.finance, payments: [...rest, ...added] } };
       });
     },
 
@@ -514,7 +525,6 @@ export const useAppStore = create<AppState>((set, get) => {
       set((s) => ({
         players: s.players.filter((p) => !gone.has(p.id)),
         stats: s.stats.filter((e) => !gone.has(e.playerId)),
-        finance: { ...s.finance, payments: s.finance.payments.filter((p) => !p.playerId || !gone.has(p.playerId)) },
         profileId: s.profileId && gone.has(s.profileId) ? null : s.profileId,
         draft: {
           ...s.draft,

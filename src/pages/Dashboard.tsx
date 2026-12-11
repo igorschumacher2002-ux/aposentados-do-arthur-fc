@@ -1,7 +1,7 @@
 import { CalendarPlus, ChevronRight, History, Shuffle, Trophy, UserPlus, Users, Wallet } from 'lucide-react';
 import { Crest } from '../components/AppShell';
 import { adminName } from '../domain/club';
-import { formatMoney, monthLabel, monthOf, monthSummary } from '../domain/finance';
+import { collectedInMonth, debts, formatMoney, gameDays, monthLabel, monthOf } from '../domain/finance';
 import { useMemo, useState } from 'react';
 import { Avatar, ImportModal, PlayerFormModal } from '../components/players';
 import { BallIcon, EmptyState, toast } from '../components/ui';
@@ -50,7 +50,8 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
 export function Dashboard() {
   const { players, stats, history, draft, openRecord, openProfile, finance, session } = useAppStore();
   const month = monthOf(todayIso());
-  const cash = monthSummary(players, finance.payments, history, month, finance.monthlyFee, finance.guestFee);
+  const owing = useMemo(() => debts(gameDays(history, finance), finance.payments), [history, finance]);
+  const toReceive = owing.reduce((t, d) => t + d.amount, 0);
   const [adding, setAdding] = useState(false);
   const [importing, setImporting] = useState(false);
   const last = history[0];
@@ -112,8 +113,8 @@ export function Dashboard() {
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="Jogadores" value={players.length} sub={players.length ? `${gks} goleiro${gks === 1 ? '' : 's'}` : 'Nenhum cadastrado'} />
         <Stat label="Jogos" value={history.length} sub={last ? `último: ${last.match.name}` : 'Nenhum jogo ainda'} />
-        <Stat label={`Caixa ${monthLabel(month, true)}`} value={formatMoney(cash.collected)} sub={cash.pendingAmount ? `${formatMoney(cash.pendingAmount)} a receber` : 'Nada a receber'} />
-        <Stat label="Devendo" value={cash.pending} sub={`mensalidade de ${monthLabel(month, true)}`} />
+        <Stat label={`Caixa ${monthLabel(month, true)}`} value={formatMoney(collectedInMonth(finance.payments, month))} sub={toReceive ? `${formatMoney(toReceive)} a receber` : 'Nada a receber'} />
+        <Stat label="Devendo" value={owing.length} sub={owing.length === 1 ? 'pessoa com jogo em aberto' : 'pessoas com jogo em aberto'} />
       </section>
 
       {players.length === 0 ? (

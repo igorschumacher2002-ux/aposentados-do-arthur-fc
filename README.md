@@ -43,7 +43,7 @@ Como funciona (`src/data/cloud.ts` e `src/data/rows.ts`):
   - `balance.ts`: medidas de equilíbrio.
   - `players.ts`: duplicados e importação de listas.
   - `stats.ts`: médias e nível automático.
-  - `finance.ts`: mensalidades, diárias e texto de cobrança.
+  - `finance.ts`: divisão da quadra por jogo, dívidas e texto de cobrança.
   - `share.ts`: texto para compartilhar.
   - `club.ts`: nome do time e presidentes.
   - Os testes ficam em `draw.test.ts`.
@@ -72,6 +72,8 @@ O que essas regras não determinam é aleatório.
 
 ## Financeiro
 
-- Defina a mensalidade e a diária do convidado. Marque quem pagou ou é isento em cada mês.
-- As diárias listam os convidados que jogaram no mês.
-- "Cobrar no WhatsApp" monta a mensagem com os pendentes e a chave Pix.
+- Cobrança por jogo: o valor da quadra (padrão R$ 160,00) é dividido entre todos que estavam no sorteio daquele dia, convidados inclusive. A parte de cada um é arredondada para cima no centavo.
+- Um jogo por data: se sortear de novo no mesmo dia, vale o sorteio mais recente.
+- Dá para mudar o valor da quadra só em um jogo.
+- Para cada jogo, marque quem pagou (ou "Todos pagaram"). "Quem está devendo" soma todos os jogos em aberto, com o botão "Quitar".
+- "Cobrar no WhatsApp" monta a mensagem do jogo com o cálculo, os pendentes e a chave Pix.

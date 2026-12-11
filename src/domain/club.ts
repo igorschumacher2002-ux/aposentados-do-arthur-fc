@@ -11,7 +11,7 @@ export interface Admin {
 export const ADMINS: Admin[] = [
   { id: 'igor', name: 'Igor' },
   { id: 'vitor', name: 'Vitor' },
-  { id: 'luiz', name: 'Luiz' },
+  { id: 'luiz', name: 'Luis' },
 ];
 
 export const adminName = (id?: string) => ADMINS.find((a) => a.id === id)?.name ?? '';

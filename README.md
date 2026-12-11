@@ -14,7 +14,7 @@ npm run build:embed  # um único arquivo HTML em dist-embed/
 
 ## Acesso
 
-- Só os três presidentes entram: Igor, Vitor e Luiz (`src/domain/club.ts`).
+- Só os três presidentes entram: Igor, Vitor e Luis (`src/domain/club.ts`).
 - No primeiro acesso cada presidente cria um PIN de 4 a 6 dígitos. Em Configurações → Diretoria dá para trocar o próprio PIN ou redefinir o de outro presidente (ele cria um novo no próximo acesso).
 - Só presidentes lançam gols, assistências e jogos, marcam pagamentos e montam os times. Cada lançamento guarda quem o fez.
 - O PIN fica em hash junto com os dados. Ele impede o uso casual; quem protege o banco é a senha do clube.

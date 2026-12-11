@@ -86,8 +86,8 @@ export function Dashboard() {
   return (
     <div className="flex flex-col gap-5">
       <section className="card grass-hero relative overflow-hidden px-5 py-6 sm:px-8 sm:py-8">
-        <div className="pointer-events-none absolute -right-6 -top-4 hidden opacity-20 sm:block">
-          <Crest size={190} />
+        <div className="pointer-events-none absolute right-8 top-1/2 hidden -translate-y-1/2 xl:block">
+          <Crest size={176} />
         </div>
         <p className="label !text-accent">Fala, {adminName(session?.adminId) || 'presidente'}!</p>
         <h1 className="mt-1 max-w-xl text-5xl font-extrabold uppercase sm:text-6xl">Aposentados do Arthur F.C</h1>

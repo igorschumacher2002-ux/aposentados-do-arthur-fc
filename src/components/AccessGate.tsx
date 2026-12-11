@@ -99,7 +99,7 @@ export function AccessGate() {
     <div className="grass-hero flex min-h-dvh items-start justify-center px-4 py-10 sm:items-center">
       <div className="card anim-pop flex w-full max-w-md flex-col gap-6 p-6 shadow-[var(--shadow)] sm:p-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Crest size={64} />
+          <Crest size={132} />
           <div>
             <h1 className="text-[34px] font-extrabold uppercase leading-none">Aposentados</h1>
             <p className="font-display text-lg font-bold uppercase tracking-[0.18em] text-accent">do Arthur F.C</p>
@@ -157,7 +157,7 @@ export function ClubGate() {
     <div className="grass-hero flex min-h-dvh items-start justify-center px-4 py-10 sm:items-center">
       <form onSubmit={submit} className="card anim-pop flex w-full max-w-md flex-col gap-5 p-6 shadow-[var(--shadow)] sm:p-8">
         <div className="flex flex-col items-center gap-3 text-center">
-          <Crest size={64} />
+          <Crest size={132} />
           <div>
             <h1 className="text-[34px] font-extrabold uppercase leading-none">Aposentados</h1>
             <p className="font-display text-lg font-bold uppercase tracking-[0.18em] text-accent">do Arthur F.C</p>

@@ -12,7 +12,7 @@ import { copyText } from '../lib/browser';
 import { navigate } from '../lib/router';
 import { useAppStore, useCurrentRecord } from '../store/useAppStore';
 
-const BENCH_COLOR = '#8fa69a';
+const BENCH_COLOR = '#a8a290';
 
 export function Draw() {
   const record = useCurrentRecord();

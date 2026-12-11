@@ -68,7 +68,7 @@ export function History() {
                 </div>
 
                 <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {[...r.teams, ...(r.reserves.length ? [{ name: 'Reservas', color: '#8fa69a', playerIds: r.reserves }] : [])].map((t) => (
+                  {[...r.teams, ...(r.reserves.length ? [{ name: 'Reservas', color: '#a8a290', playerIds: r.reserves }] : [])].map((t) => (
                     <div key={t.name} className="rounded-xl border border-line bg-bg p-3">
                       <p className="mb-1 flex items-center gap-2 font-display text-lg font-bold uppercase">
                         <span className="h-3 w-3 flex-none rounded-full" style={{ background: t.color }} />

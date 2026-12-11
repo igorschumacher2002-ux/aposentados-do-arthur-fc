@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { adminName, CLUB_NAME } from '../domain/club';
 import { navigate, type Route } from '../lib/router';
 import { useAppStore } from '../store/useAppStore';
+import { Crest } from './Crest';
 import { cn } from './ui';
 
 const NAV: { route: Route; label: string; short: string; icon: LucideIcon; mobile: boolean }[] = [
@@ -15,26 +16,12 @@ const NAV: { route: Route; label: string; short: string; icon: LucideIcon; mobil
   { route: 'ajustes', label: 'Configurações', short: 'Ajustes', icon: Settings, mobile: true },
 ];
 
-/** Escudo do clube. */
-export function Crest({ size = 40 }: { size?: number }) {
-  return (
-    <svg width={size} height={size * 1.12} viewBox="0 0 40 45" aria-hidden="true" className="flex-none">
-      <path d="M20 1.5 37.5 7v15.5c0 10.2-7.3 17.6-17.5 21-10.2-3.4-17.5-10.8-17.5-21V7z" fill="var(--accent)" />
-      <path d="M20 5.2 34 9.6v12.9c0 8.2-5.7 14.3-14 17.4-8.3-3.1-14-9.2-14-17.4V9.6z" fill="none" stroke="var(--accent-ink)" strokeOpacity=".35" strokeWidth="1.2" />
-      <text x="20" y="26" textAnchor="middle" fontFamily="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" fontWeight="800" fontSize="15" fill="var(--accent-ink)" letterSpacing=".5">
-        AA
-      </text>
-      <text x="20" y="34.5" textAnchor="middle" fontFamily="'Barlow Condensed', 'Arial Narrow', Arial, sans-serif" fontWeight="700" fontSize="6.5" fill="var(--accent-ink)" letterSpacing="1.2">
-        F.C
-      </text>
-    </svg>
-  );
-}
+export { Crest } from './Crest';
 
 export function Logo({ compact }: { compact?: boolean }) {
   return (
     <a href="#inicio" className="flex min-w-0 items-center gap-2.5" aria-label={`${CLUB_NAME} — início`}>
-      <Crest size={compact ? 32 : 38} />
+      <Crest size={compact ? 36 : 44} />
       <span className="min-w-0 font-display uppercase leading-[0.95]">
         <span className={cn('block font-extrabold tracking-wide', compact ? 'text-[21px]' : 'text-[24px]')}>Aposentados</span>
         <span className={cn('block truncate font-bold tracking-[0.14em] text-accent', compact ? 'text-[11px]' : 'text-[12.5px]')}>do Arthur F.C</span>

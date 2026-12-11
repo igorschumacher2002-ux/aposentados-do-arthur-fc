@@ -2,39 +2,39 @@
 
 /* Layout: painel esportivo — navegação lateral (rodapé no celular), conteúdo em cards sobre um gramado escuro. */
 :root {
-  --bg: #0a120e;
-  --surface: #111c16;
-  --surface-2: #18271e;
-  --line: #24382c;
-  --ink: #eef5f0;
-  --muted: #8fa69a;
-  --accent: #2fd16b;
-  --accent-ink: #04210f;
-  --warn: #f5b83d;
-  --danger: #f2646a;
-  --gk: #ffd23f;
-  --gk-ink: #241c00;
-  --pitch-a: #1c6b3a;
-  --pitch-b: #1a6236;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  --bg: #0b0b0a;
+  --surface: #151411;
+  --surface-2: #1f1d18;
+  --line: #2f2c24;
+  --ink: #f7f4ea;
+  --muted: #a8a290;
+  --accent: #ffcc1a;
+  --accent-ink: #141100;
+  --warn: #ff9447;
+  --danger: #ff6b6b;
+  --gk: #5cc8ff;
+  --gk-ink: #001b2b;
+  --pitch-a: #1f5e36;
+  --pitch-b: #1c5631;
+  --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
   color-scheme: dark;
 }
 :root[data-theme='light'] {
-  --bg: #eff4f0;
+  --bg: #f6f3e8;
   --surface: #ffffff;
-  --surface-2: #e6eee8;
-  --line: #d0ddd4;
-  --ink: #0d1f15;
-  --muted: #566b5e;
-  --accent: #12853f;
-  --accent-ink: #ffffff;
-  --warn: #a86a00;
+  --surface-2: #efebdc;
+  --line: #e0dac4;
+  --ink: #15130c;
+  --muted: #6b6553;
+  --accent: #15130c;
+  --accent-ink: #ffcc1a;
+  --warn: #b45309;
   --danger: #c7353c;
-  --gk: #ffd23f;
-  --gk-ink: #241c00;
+  --gk: #0e7fc0;
+  --gk-ink: #ffffff;
   --pitch-a: #2c8f52;
   --pitch-b: #27854b;
-  --shadow: 0 10px 30px rgba(13, 31, 21, 0.12);
+  --shadow: 0 10px 30px rgba(21, 19, 12, 0.12);
   color-scheme: light;
 }
 
@@ -246,8 +246,8 @@ textarea.input {
 }
 .grass-hero {
   background:
-    radial-gradient(120% 140% at 100% 0%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 60%),
-    repeating-linear-gradient(100deg, color-mix(in srgb, var(--accent) 7%, var(--surface)) 0 56px, var(--surface) 56px 112px);
+    radial-gradient(110% 130% at 100% 0%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 60%),
+    repeating-linear-gradient(135deg, color-mix(in srgb, var(--accent) 6%, var(--surface)) 0 28px, var(--surface) 28px 56px);
 }
 
 /* Animações */

@@ -41,7 +41,7 @@ export function MatchSheetModal({ record, onClose }: { record: DrawRecord; onClo
   const byId = new Map(record.players.map((p) => [p.id, p]));
 
   const [rows, setRows] = useState<Row[]>(() => {
-    const groups = [...record.teams.map((t) => ({ name: t.name, color: t.color, ids: t.playerIds, starter: true })), { name: 'Reservas', color: '#8fa69a', ids: record.reserves, starter: false }];
+    const groups = [...record.teams.map((t) => ({ name: t.name, color: t.color, ids: t.playerIds, starter: true })), { name: 'Reservas', color: '#a8a290', ids: record.reserves, starter: false }];
     const out: Row[] = [];
     for (const g of groups)
       for (const id of g.ids) {

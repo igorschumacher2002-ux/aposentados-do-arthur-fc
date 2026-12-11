@@ -36,7 +36,7 @@ export async function renderDrawImage(r: DrawRecord): Promise<HTMLCanvasElement>
     /* segue com as fontes do sistema */
   }
   const byId = new Map(r.players.map((p) => [p.id, p]));
-  const reserves: TeamResult | null = r.reserves.length ? { name: 'Reservas', color: '#8fa69a', playerIds: r.reserves } : null;
+  const reserves: TeamResult | null = r.reserves.length ? { name: 'Reservas', color: '#a8a290', playerIds: r.reserves } : null;
   const blocks = [...r.teams, ...(reserves ? [reserves] : [])];
   const cols = r.teams.length <= 3 ? Math.max(2, r.teams.length) : r.teams.length === 4 ? 2 : 3;
   const colW = (W - PAD * 2 - GAP * (cols - 1)) / cols;
@@ -53,10 +53,10 @@ export async function renderDrawImage(r: DrawRecord): Promise<HTMLCanvasElement>
   const ctx = canvas.getContext('2d')!;
 
   // Gramado em faixas
-  ctx.fillStyle = '#0a120e';
+  ctx.fillStyle = '#0b0b0a';
   ctx.fillRect(0, 0, W, H);
   for (let y = 0, i = 0; y < H; y += 90, i++) {
-    ctx.fillStyle = i % 2 ? 'rgba(47,209,107,0.035)' : 'rgba(47,209,107,0.075)';
+    ctx.fillStyle = i % 2 ? 'rgba(255,204,26,0.03)' : 'rgba(255,204,26,0.06)';
     ctx.fillRect(0, y, W, 90);
   }
   ctx.strokeStyle = 'rgba(255,255,255,0.07)';
@@ -67,13 +67,13 @@ export async function renderDrawImage(r: DrawRecord): Promise<HTMLCanvasElement>
 
   // Cabeçalho
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#2fd16b';
+  ctx.fillStyle = '#ffcc1a';
   ctx.font = `700 30px ${DISPLAY}`;
   ctx.fillText('APOSENTADOS DO ARTHUR F.C  ·  ESCALAÇÃO', PAD, 78);
-  ctx.fillStyle = '#eef5f0';
+  ctx.fillStyle = '#f7f4ea';
   ctx.font = `800 82px ${DISPLAY}`;
   ctx.fillText(fit(ctx, r.match.name.toUpperCase(), W - PAD * 2), PAD, 160);
-  ctx.fillStyle = '#a9bdb1';
+  ctx.fillStyle = '#b8b29f';
   ctx.font = `500 32px ${BODY}`;
   ctx.fillText(fit(ctx, matchSubtitle(r.match), W - PAD * 2), PAD, 208);
 
@@ -91,7 +91,7 @@ export async function renderDrawImage(r: DrawRecord): Promise<HTMLCanvasElement>
       ctx.fillStyle = team.color;
       ctx.fillRect(x, y, colW, HEAD - 14);
       ctx.restore();
-      ctx.fillStyle = team === reserves ? '#0a120e' : '#ffffff';
+      ctx.fillStyle = team === reserves ? '#0b0b0a' : '#ffffff';
       ctx.font = `800 46px ${DISPLAY}`;
       ctx.fillText(fit(ctx, team.name.toUpperCase(), colW - 130), x + 26, y + 57);
       ctx.font = `700 30px ${DISPLAY}`;
@@ -107,7 +107,7 @@ export async function renderDrawImage(r: DrawRecord): Promise<HTMLCanvasElement>
           ctx.fillStyle = 'rgba(255,255,255,0.035)';
           ctx.fillRect(x, py, colW, ROW);
         }
-        ctx.fillStyle = '#6f877a';
+        ctx.fillStyle = '#8a846f';
         ctx.font = `700 30px ${DISPLAY}`;
         ctx.fillText(String(i + 1).padStart(2, '0'), x + 26, py + 39);
         const tag = isGK(p) ? 'GOL' : p.isGuest ? 'CONV' : p.position ? POSITION_BY_ID[p.position].short : '';
@@ -116,13 +116,13 @@ export async function renderDrawImage(r: DrawRecord): Promise<HTMLCanvasElement>
           ctx.font = `700 24px ${DISPLAY}`;
           tagW = ctx.measureText(tag).width + 24;
           const tx = x + colW - 22 - tagW;
-          ctx.fillStyle = isGK(p) ? '#ffd23f' : 'rgba(255,255,255,0.1)';
+          ctx.fillStyle = isGK(p) ? '#5cc8ff' : 'rgba(255,255,255,0.1)';
           roundRect(ctx, tx, py + 13, tagW, 32, 10);
           ctx.fill();
-          ctx.fillStyle = isGK(p) ? '#201a00' : '#c8d6cd';
+          ctx.fillStyle = isGK(p) ? '#001b2b' : '#d6d1c0';
           ctx.fillText(tag, tx + 12, py + 37);
         }
-        ctx.fillStyle = '#eef5f0';
+        ctx.fillStyle = '#f7f4ea';
         ctx.font = `600 32px ${BODY}`;
         ctx.fillText(fit(ctx, displayName(p), colW - 100 - tagW - 16), x + 78, py + 40);
       });
@@ -130,7 +130,7 @@ export async function renderDrawImage(r: DrawRecord): Promise<HTMLCanvasElement>
     y += rowH[ri] + GAP;
   });
 
-  ctx.fillStyle = '#6f877a';
+  ctx.fillStyle = '#8a846f';
   ctx.font = `500 24px ${BODY}`;
   ctx.textAlign = 'center';
   ctx.fillText('Aposentados do Arthur F.C', W / 2, H - 36);
